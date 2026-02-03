@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: glpi
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: glpi
+  template:
+    metadata:
+      labels:
+        app: glpi
+    spec:
+      containers:
+        - name: glpi
+          image: glpi/glpi:latest
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+          envFrom:
+            - secretRef:
+                name: glpi-env
+
+          volumeMounts:
+            - name: glpi-data
+              mountPath: /var/glpi
+      volumes:
+        - name: glpi-data
+          persistentVolumeClaim:
+            claimName: glpi-pvc
