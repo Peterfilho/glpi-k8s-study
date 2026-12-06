@@ -1,14 +1,14 @@
-# GLPI + MySQL em Kubernetes (Kind)
+# GLPI + MySQL on Kubernetes (Kind)
 
-Este repositório contém um laboratório para subir **GLPI** e **MySQL** em um cluster Kubernetes local usando **Kind (Kubernetes IN Docker)**.
+This repository contains a lab for running **GLPI** and **MySQL** on a local Kubernetes cluster using **Kind (Kubernetes IN Docker)**.
 
-Os manifests Kubernetes ficam nos arquivos YAML do repositório (Deployments, Services e PVCs). As variáveis de ambiente são carregadas via **Secrets**, criados a partir de arquivos `.env`.
+The Kubernetes manifests are the YAML files in this repository (Deployments, Services and PVCs). Environment variables are loaded through **Secrets** created from `.env` files.
 
 ---
 
-## Pré-requisitos
+## Prerequisites
 
-Antes de iniciar, certifique-se de ter instalado:
+Before you start, make sure you have installed:
 
 - Docker
 - Kind
@@ -16,66 +16,66 @@ Antes de iniciar, certifique-se de ter instalado:
 
 ---
 
-## 1. Criar o cluster Kubernetes com Kind
+## 1. Create the Kubernetes cluster with Kind
 
-Crie um cluster local usando o Kind:
+Create a local cluster with Kind:
 
 ```bash
 kind create cluster --name glpi-lab
 kubectl cluster-info --context kind-glpi-lab
 ```
 
-## 2. Configurar variáveis de ambiente
+## 2. Configure environment variables
 
-O projeto utiliza arquivos .env para definir variáveis sensíveis, que são convertidas em Secrets no Kubernetes.
+The project uses `.env` files to define sensitive variables, which are turned into Kubernetes Secrets.
 
-Crie os arquivos reais a partir dos exemplos:
+Create the real files from the examples:
 
 ```bash
 cp .env.mysql.example .env.mysql
 cp .env.glpi.example .env.glpi
 ```
 
-Edite os arquivos conforme necessário:
+Edit the files as needed:
 
-* .env.mysql: configurações do banco (usuário, senha, nome do banco, etc.)
-* .env.glpi: configurações de conexão do GLPI com o MySQL
+* `.env.mysql`: database settings (user, password, database name, etc.)
+* `.env.glpi`: GLPI connection settings for MySQL
 
->⚠️ Importante: no .env.glpi, o host do banco deve ser mysql, que é o nome do Service do MySQL no cluster.
+> ⚠️ Important: in `.env.glpi`, the database host must be `mysql`, which is the name of the MySQL Service in the cluster.
 
-## 3. Criar Secrets no Kubernetes
+## 3. Create the Kubernetes Secrets
 
-Os Deployments utilizam envFrom.secretRef. Portanto, os Secrets devem ser criados antes de aplicar os manifests.
+The Deployments use `envFrom.secretRef`, so the Secrets must exist before the manifests are applied.
 
 ```bash
 kubectl create secret generic mysql-env --from-env-file=.env.mysql
 kubectl create secret generic glpi-env --from-env-file=.env.glpi
 ```
 
-Verifique:
+Check:
 
 ```bash
 kubectl get secrets
 ```
 
-## Criar os PersistentVolumeClaims (PVCs)
+## 4. Create the PersistentVolumeClaims (PVCs)
 
-Os dados do MySQL e do GLPI são persistidos via PVCs.
+MySQL and GLPI data are persisted through PVCs.
 
 ```bash
 kubectl apply -f pvc-mysql.yaml
 kubectl apply -f pvc-glpi.yaml
 ```
 
-Verifique o status:
+Check the status:
 
 ```bash
 kubectl get pvc
 ```
 
-## 5. Subir MySQL e GLPI
+## 5. Deploy MySQL and GLPI
 
-Aplique os Services e Deployments:
+Apply the Services and Deployments:
 
 ```bash
 kubectl apply -f mysql-service.yaml
@@ -85,49 +85,52 @@ kubectl apply -f glpi-service.yaml
 kubectl apply -f glpi-deployment.yaml
 ```
 
-Acompanhe a criação dos pods:
+Watch the pods being created:
 
 ```bash
 kubectl get pods
 ```
 
-## 6. Acessar o GLPI
+## 6. Access GLPI
 
-O Service do GLPI é do tipo ClusterIP. Para acessar localmente, utilize port-forward:
+The GLPI Service is of type ClusterIP. To access it locally, use port-forward:
 
 ```bash
 kubectl port-forward svc/glpi 8080:80
 ```
 
-Acesse no navegador:
+Open in your browser:
 
-```bash
+```
 http://localhost:8080
 ```
 
-----
+---
 
 ## Troubleshooting
 
-Ver logs do GLPI
+GLPI logs:
+
 ```bash
 kubectl get pods -l app=glpi
 kubectl logs -l app=glpi --tail=200
 ```
 
-Ver logs do MySQL
+MySQL logs:
+
 ```bash
 kubectl logs -l app=mysql --tail=200
 ```
 
-Ver Services
+Services:
+
 ```bash
 kubectl get svc
 ```
 
-## Limpeza do ambiente
+## Cleanup
 
-Remover recursos do Kubernetes
+Remove the Kubernetes resources:
 
 ```bash
 kubectl delete -f glpi-deployment.yaml -f glpi-service.yaml
@@ -135,33 +138,28 @@ kubectl delete -f mysql-deployment.yaml -f mysql-service.yaml
 kubectl delete -f pvc-glpi.yaml -f pvc-mysql.yaml
 kubectl delete secret glpi-env mysql-env
 ```
-Remover o cluster Kind
+
+Delete the Kind cluster:
 
 ```bash
 kind delete cluster --name glpi-lab
 ```
-----
 
-## Observações sobre a configuração
+---
+
+## Configuration notes
 
 ### GLPI
 
-* Deployment com 4 réplicas
-
-* Porta do container: 80
-
-* Volume persistente montado em /var/glpi
-
-* Variáveis de ambiente via Secret glpi-env
+* Deployment with 4 replicas
+* Container port: 80
+* Persistent volume mounted at `/var/glpi`
+* Environment variables from the `glpi-env` Secret
 
 ### MySQL
 
-* Deployment com 1 réplica
-
-* Porta do container: 3306
-
-* Volume persistente montado em /var/lib/mysql
-
-* Variáveis de ambiente via Secret mysql-env
-
-* MYSQL_RANDOM_ROOT_PASSWORD=yes habilitado
+* Deployment with 1 replica
+* Container port: 3306
+* Persistent volume mounted at `/var/lib/mysql`
+* Environment variables from the `mysql-env` Secret
+* `MYSQL_RANDOM_ROOT_PASSWORD=yes` enabled
